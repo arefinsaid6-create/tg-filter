@@ -1,4 +1,4 @@
-import os, json
+import os, re, json
 from datetime import datetime, timedelta, timezone
 from telethon.sync import TelegramClient
 from telethon.sessions import StringSession
@@ -7,7 +7,19 @@ from telethon.tl.types import Channel
 api_id = int(os.environ["API_ID"])
 api_hash = os.environ["API_HASH"]
 session = os.environ["SESSION"]
-keywords = ["tournament", "tornament", "compounding", "compound", "টুর্নামেন্ট", "কম্পাউন্ডিং"]
+
+def norm(s):
+    s = s.lower().replace("ণ", "ন")
+    for c in ("্", "\u200c", "\u200d"):
+        s = s.replace(c, "")
+    return s
+
+en = re.compile(r"t(ou|o|u)r?n[aeo]?m[ae]?nt|tourney|[ck][oa]m+p[aou]*n+d")
+bn = ["টুরনামেন", "টরনামেন", "টোরনামেন", "টুরনমেন", "কমপাউন", "কমপউনড"]
+
+def match(text):
+    t = norm(text)
+    return bool(en.search(t)) or any(k in t for k in bn)
 
 path = "data/posts.json"
 try:
@@ -28,7 +40,7 @@ with TelegramClient(StringSession(session), api_id, api_hash) as client:
             if m.date < cutoff:
                 break
             t = m.raw_text or ""
-            if m.id not in seen and any(k in t.lower() for k in keywords):
+            if m.id not in seen and match(t):
                 ch["posts"].append({"id": m.id, "date": m.date.isoformat(), "text": t})
         ch["posts"] = [p for p in ch["posts"] if p["date"] >= cutoff.isoformat()]
         ch["posts"].sort(key=lambda p: p["date"], reverse=True)
